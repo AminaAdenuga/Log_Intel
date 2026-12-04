@@ -319,3 +319,52 @@ def test_real_handwritten_sheet_accuracy():
     from tests.evaluate_full_page_reading import evaluate
     outcome = evaluate()
     assert outcome["correct"] >= 27, outcome   # 30/30 when last measured
+
+
+# ---------------------------------------------------------
+# Files kept in the database (cloud restarts wipe the disk)
+# ---------------------------------------------------------
+
+def test_files_survive_loss_of_the_disk_copy(samples, tmp_path):
+    from app.database import SessionLocal
+    from app.models import StoredFile
+    from sqlalchemy import select
+
+    source = samples["work_order_jpg"]
+    copy = tmp_path / "wo_disk_test.png"
+    from PIL import Image
+    Image.open(source).save(copy)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr("app.records.read_document", lambda *a, **k: __import__(
+            "app.document_reader", fromlist=["DocumentReading"]).DocumentReading())
+        record = submit(copy).record
+
+    # PDF too: original plus a rendered page image.
+    pdf_record = svc.get_record(svc.find_by_hash(svc.calculate_sha256(samples["lab_pdf"])).id)
+
+    for rec in (record, pdf_record):
+        paths = list(dict.fromkeys([rec.storage_path] + [p.image_path for p in rec.pages if p.image_path]))
+        originals = {p: svc.absolute(p).read_bytes() for p in paths}
+        for p in paths:                       # simulate a wiped server disk
+            svc.absolute(p).unlink()
+        for p, data in originals.items():
+            assert svc.file_bytes(p) == data  # rebuilt from the database
+            assert svc.absolute(p).exists()
+
+    svc.delete_record(record.id, "R")
+    with SessionLocal() as db:
+        left = db.scalars(select(StoredFile).where(StoredFile.path == record.storage_path)).all()
+    assert left == []
+
+
+def test_hosted_postgres_address_is_accepted(monkeypatch):
+    import importlib
+    import app.config as config
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@ep-x.neon.tech/db?sslmode=require")
+    try:
+        assert importlib.reload(config).DATABASE_URL.startswith("postgresql+psycopg://u:p@ep-x")
+        monkeypatch.setenv("DATABASE_URL", "postgres://u:p@host/db")
+        assert importlib.reload(config).DATABASE_URL == "postgresql+psycopg://u:p@host/db"
+    finally:
+        monkeypatch.undo()
+        importlib.reload(config)

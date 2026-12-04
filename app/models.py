@@ -9,6 +9,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -652,4 +653,27 @@ class RecordPage(Base):
 
     __table_args__ = (
         UniqueConstraint("record_id", "page_number", name="uq_record_page"),
+    )
+
+
+class StoredFile(Base):
+    """
+    A copy of an original document or page image kept inside the
+    database. Hosting such as Streamlit Community Cloud wipes its disk
+    when the app restarts, so the database is the lasting copy; files on
+    disk are rebuilt from here whenever they are missing.
+    """
+
+    __tablename__ = "stored_files"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+    # The path the file is served from, as stored in records.storage_path
+    # or record_pages.image_path.
+    path: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, nullable=False,
     )

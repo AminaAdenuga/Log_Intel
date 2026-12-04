@@ -42,7 +42,7 @@ from app.ingest_document import (
     create_pdf_page_images,
     validate_document,
 )
-from app.models import AuditEvent, Document, Record, RecordPage
+from app.models import AuditEvent, Document, Record, RecordPage, StoredFile
 from app.structuring import (
     core_values,
     merge_fields_for_new_type,
@@ -94,6 +94,52 @@ def absolute(stored: str | None) -> Path | None:
         return None
     path = Path(stored)
     return path if path.is_absolute() else BASE_DIR / path
+
+
+# =========================================================
+# FILES KEPT IN THE DATABASE
+# =========================================================
+
+def _store_file(db, stored_path: str, path: Path) -> None:
+    """Keep a copy of a file in the database (once per path)."""
+    exists = db.scalar(select(func.count()).select_from(StoredFile).where(StoredFile.path == stored_path))
+    if exists:
+        return
+    data = path.read_bytes()
+    import hashlib
+    db.add(StoredFile(
+        path=stored_path, sha256=hashlib.sha256(data).hexdigest(),
+        size=len(data), data=data,
+    ))
+
+
+def local_file(stored: str | None) -> Path | None:
+    """
+    The file on disk for a stored path. When the disk copy is missing
+    (for example after a cloud server restart) it is rebuilt from the
+    copy in the database. Returns None if neither exists.
+    """
+
+    path = absolute(stored)
+    if path is None:
+        return None
+    if path.exists():
+        return path
+    with SessionLocal() as db:
+        item = db.scalar(select(StoredFile).where(StoredFile.path == stored))
+        if item is None:
+            return None
+        data = item.data
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + f".{uuid.uuid4().hex}.tmp")
+    temporary.write_bytes(data)
+    temporary.replace(path)   # atomic, safe if two sessions restore at once
+    return path
+
+
+def file_bytes(stored: str | None) -> bytes | None:
+    path = local_file(stored)
+    return path.read_bytes() if path else None
 
 
 def display_id(record: Record) -> str:
@@ -323,6 +369,12 @@ def submit_document(
 
         with SessionLocal() as db:
             db.add(record)
+            # Lasting copies of the original and the page images.
+            to_store = {record.storage_path: original}
+            for page_image in page_images:
+                to_store.setdefault(relative(page_image), page_image)
+            for stored_path, file_path in to_store.items():
+                _store_file(db, stored_path, file_path)
             db.flush()
             record.search_text = build_search_text(record)
             _audit(db, record.id, "created", record.uploaded_by, after={
@@ -639,7 +691,8 @@ def delete_record(record_id: int, actor: str | None = None) -> None:
             raise ValueError("Verified records cannot be discarded.")
 
         file_hash = record.file_hash
-        paths = [absolute(record.storage_path)] + [absolute(p.image_path) for p in record.pages]
+        stored_paths = [record.storage_path] + [p.image_path for p in record.pages if p.image_path]
+        paths = [absolute(p) for p in stored_paths]
         _audit(db, record.id, "discarded", actor, before={
             "filename": record.original_filename, "document_type": record.document_type,
         })
@@ -653,6 +706,12 @@ def delete_record(record_id: int, actor: str | None = None) -> None:
             legacy_used = db.scalar(select(func.count()).select_from(Document).where(Document.file_hash == file_hash))
         except Exception:
             legacy_used = 0
+
+    if not still_used:
+        with SessionLocal() as db:
+            for item in db.scalars(select(StoredFile).where(StoredFile.path.in_(stored_paths))).all():
+                db.delete(item)
+            db.commit()
 
     if not still_used and not legacy_used:
         for path in paths:

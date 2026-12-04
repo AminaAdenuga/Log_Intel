@@ -354,8 +354,7 @@ def brand_and_nav():
 # =========================================================
 
 def original_bytes(record) -> bytes | None:
-    path = svc.absolute(record.storage_path)
-    return path.read_bytes() if path and path.exists() else None
+    return svc.file_bytes(record.storage_path)
 
 
 def document_viewer(record, key: str):
@@ -368,8 +367,8 @@ def document_viewer(record, key: str):
                 format_func=lambda n: f"Page {n} of {len(pages)}",
             )
         page = next(p for p in pages if p.page_number == number)
-        path = svc.absolute(page.image_path)
-        if path and path.exists():
+        path = svc.local_file(page.image_path)
+        if path:
             st.image(str(path), width="stretch")
         else:
             md('<div class="notice notice-warn">The page image could not be found on disk.</div>')

@@ -46,9 +46,16 @@ APP_ENV = os.getenv("APP_ENV", "development")
 
 DEFAULT_SQLITE_PATH = DATABASE_DIR / "logintel.db"
 
-DATABASE_URL = os.getenv("DATABASE_URL") or (
+DATABASE_URL = (os.getenv("DATABASE_URL") or "").strip() or (
     f"sqlite:///{DEFAULT_SQLITE_PATH.as_posix()}"
 )
+
+# Hosted providers (Neon, Supabase, ...) give "postgres://" or
+# "postgresql://" addresses; SQLAlchemy needs the driver name added.
+for _prefix in ("postgres://", "postgresql://"):
+    if DATABASE_URL.startswith(_prefix):
+        DATABASE_URL = "postgresql+psycopg://" + DATABASE_URL[len(_prefix):]
+        break
 
 
 # ---------------------------------------------------------

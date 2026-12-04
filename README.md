@@ -136,7 +136,7 @@ local computer.
 
 ## 6. Data design
 
-Two tables were added to the existing database. The tables built earlier for the
+Three tables were added to the existing database. The tables built earlier for the
 compressor sheet (`equipment`, `logbooks`, `documents`, `pages`, `log_entries`,
 `measurements`, `reviews`) are unchanged. The existing `audit_events` table is reused for
 the history of changes.
@@ -165,6 +165,11 @@ The JSON columns hold what differs between document types:
 **`record_pages`**: one row per page, with its image, its text, and the positioned text as
 read. Keeping the positioned text means a record can be re-organised for a different
 document type without reading it again.
+
+**`stored_files`**: a copy of every original file and page image (`path`, `sha256`,
+`size`, `data`). Files are also written to `data/`, but on a server whose disk is wiped
+on restart, such as Streamlit Community Cloud, LogIntel restores them from this table
+when they are next needed. Originals therefore survive as long as the database does.
 
 **`audit_events`**: who created, corrected, approved, re-typed or discarded each record,
 with the before and after values.
@@ -237,34 +242,46 @@ Then open http://localhost:8501.
 1. At https://share.streamlit.io choose **Create app → Deploy a public app from GitHub**,
    then select repository `AminaAdenuga/Log_Intel`, branch `main`, main file
    `app/streamlit_app.py`.
-2. Under **Advanced settings**, select Python 3.12. To keep records permanently, add a
-   hosted PostgreSQL connection as a secret:
+2. Create a free hosted PostgreSQL database, for example at https://neon.tech or
+   https://supabase.com, and copy its connection string.
+3. Under **Advanced settings**, select Python 3.12 and paste these secrets:
    ```toml
-   DATABASE_URL = "postgresql+psycopg://USER:PASSWORD@HOST/DBNAME?sslmode=require"
+   DATABASE_URL = "postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require"
+   OCR_MAG_RATIO = "1.0"
    ```
-   Streamlit exposes top-level secrets as environment variables, which LogIntel reads.
-3. Deploy. The first build installs CPU-only PyTorch for EasyOCR (`requirements.txt`) and
+   The string can be pasted exactly as the provider gives it: `postgres://` and
+   `postgresql://` are converted for the database driver automatically. Streamlit exposes
+   top-level secrets as environment variables, which LogIntel reads. The password stays in
+   Streamlit's secret settings and is never stored in the repository.
+4. Deploy. The first build installs CPU-only PyTorch for EasyOCR (`requirements.txt`) and
    Tesseract (`packages.txt`). It takes several minutes.
 
 Important on Streamlit Community Cloud:
 
 * **Without `DATABASE_URL` everything is temporary.** The app uses SQLite on the server's
   disk, which is wiped whenever the app restarts or goes to sleep.
-* **Uploaded original files are always temporary.** They are stored on the server's disk
-  even when a PostgreSQL database is used. Structured records survive a restart in
-  PostgreSQL, but the original files and page images do not yet.
-* **A public app can be used by anyone with the link,** who can then add, read and export
-  records. Make the app private in its settings, or use it with synthetic documents only.
+* **With `DATABASE_URL`, records, original files and page images are all kept** in the
+  database (see `stored_files` in section 6) and survive restarts.
+* **Database size.** Free database plans are small (about 0.5 GB at the time of writing;
+  check the provider's current limits). Each document takes about its file size, plus page
+  images for PDFs. The real compressor photo is 0.3 MB; full-resolution phone photos are
+  often several MB. A free database therefore holds roughly a hundred to a few thousand
+  documents, depending on the photos.
+* **A public app can be used by anyone with the link.** There are no user accounts, so
+  anyone can add, read, correct, approve and export records, and discard drafts.
+  Approved records cannot be discarded. Use it with synthetic or non-confidential
+  documents only, or make the app private in its settings.
 * **Memory.** Reading a photographed page used about 2.4 GB of memory at peak, measured
-  on Windows with the default setting. That may exceed what the free tier allows. Adding
-  the secret `OCR_MAG_RATIO = "1.0"` reduced the peak to about 1.4 GB, but then 25 of the
-  30 verified values on the real sheet were read correctly instead of 30. Digital PDFs
+  on Windows with the default setting, which may exceed what the free tier allows. The
+  secret `OCR_MAG_RATIO = "1.0"` above reduces the peak to about 1.4 GB. The cost: 25 of
+  the 30 verified values on the real sheet were read correctly instead of 30. Remove the
+  secret to use the default (1.5) where more memory is available. Digital PDFs
   and Word files need very little memory.
 
 ## 11. Testing and results
 
 ```bash
-pytest -m "not ocr"     # 51 tests, about 3 seconds
+pytest -m "not ocr"     # 53 tests, about 3 seconds
 pytest -m ocr           # 6 OCR tests, about 3 minutes
 python -m tests.evaluate_full_page_reading   # accuracy on the real handwritten sheet
 ```
@@ -275,7 +292,7 @@ except the real compressor sheet.
 
 Results recorded on 4 December 2026 (Windows 11, CPU only):
 
-* pytest: 57 of 57 passed.
+* pytest: 59 of 59 passed (53 fast tests, 6 OCR tests).
 * Browser end-to-end run (Edge): 23 of 23 checks passed.
 * PostgreSQL: checked inside a transaction that was rolled back, so nothing was written.
 
@@ -299,7 +316,7 @@ Results recorded on 4 December 2026 (Windows 11, CPU only):
 | 16 | Export | PASS | Record CSV/JSON, table CSV, filtered list CSV/JSON |
 | 17 | Duplicate submissions | PASS | Exact duplicate refused and the existing record offered. A different photo of the same paperwork is flagged as a possible duplicate. |
 | 18 | Invalid files | PASS | Fake PNG, corrupt PDF, empty file and `.txt` rejected with plain messages |
-| 19 | Records kept after restart | PASS | A new process reads the saved record; the app restarted on the same database showed all records |
+| 19 | Records kept after restart | PASS | A new process reads the saved record; the app restarted on the same database showed all records. With the disk copies deleted, original files and page images were restored byte-identical from the database (SQLite in pytest; PostgreSQL in a rolled-back transaction). |
 
 Reading time on this computer (CPU only): 30–45 seconds per photographed or scanned
 page, plus about 12 seconds when the reader first starts. Digital PDFs and Word files take
