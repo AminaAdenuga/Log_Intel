@@ -1064,7 +1064,16 @@ def page_view():
 # =========================================================
 
 md(CSS)
-_prepare_database()
+try:
+    _prepare_database()
+except Exception as exc:  # the address itself is never shown: it holds a password
+    st.error(
+        "LogIntel could not connect to its database. Check the DATABASE_URL "
+        "setting: it should be the full connection string from your database "
+        "provider, starting with postgresql:// and containing the real host "
+        f"name. (Problem type: {type(exc).__name__})"
+    )
+    st.stop()
 state_defaults()
 brand_and_nav()
 

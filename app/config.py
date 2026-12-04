@@ -46,9 +46,13 @@ APP_ENV = os.getenv("APP_ENV", "development")
 
 DEFAULT_SQLITE_PATH = DATABASE_DIR / "logintel.db"
 
-DATABASE_URL = (os.getenv("DATABASE_URL") or "").strip() or (
-    f"sqlite:///{DEFAULT_SQLITE_PATH.as_posix()}"
-)
+_raw_url = (os.getenv("DATABASE_URL") or "").strip()
+# Neon's dashboard can show the address wrapped as  psql 'postgresql://...'
+if _raw_url.startswith("psql "):
+    _raw_url = _raw_url[5:].strip()
+_raw_url = _raw_url.strip("'\"").strip()
+
+DATABASE_URL = _raw_url or f"sqlite:///{DEFAULT_SQLITE_PATH.as_posix()}"
 
 # Hosted providers (Neon, Supabase, ...) give "postgres://" or
 # "postgresql://" addresses; SQLAlchemy needs the driver name added.
