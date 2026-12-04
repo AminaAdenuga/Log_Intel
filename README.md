@@ -232,6 +232,35 @@ Then open http://localhost:8501.
   `http://` network address, use **Upload a document**: on a phone it offers *Take
   photo*, using the phone's own camera at full quality.
 
+### Deploying to Streamlit Community Cloud
+
+1. At https://share.streamlit.io choose **Create app → Deploy a public app from GitHub**,
+   then select repository `AminaAdenuga/Log_Intel`, branch `main`, main file
+   `app/streamlit_app.py`.
+2. Under **Advanced settings**, select Python 3.12. To keep records permanently, add a
+   hosted PostgreSQL connection as a secret:
+   ```toml
+   DATABASE_URL = "postgresql+psycopg://USER:PASSWORD@HOST/DBNAME?sslmode=require"
+   ```
+   Streamlit exposes top-level secrets as environment variables, which LogIntel reads.
+3. Deploy. The first build installs CPU-only PyTorch for EasyOCR (`requirements.txt`) and
+   Tesseract (`packages.txt`). It takes several minutes.
+
+Important on Streamlit Community Cloud:
+
+* **Without `DATABASE_URL` everything is temporary.** The app uses SQLite on the server's
+  disk, which is wiped whenever the app restarts or goes to sleep.
+* **Uploaded original files are always temporary.** They are stored on the server's disk
+  even when a PostgreSQL database is used. Structured records survive a restart in
+  PostgreSQL, but the original files and page images do not yet.
+* **A public app can be used by anyone with the link,** who can then add, read and export
+  records. Make the app private in its settings, or use it with synthetic documents only.
+* **Memory.** Reading a photographed page used about 2.4 GB of memory at peak, measured
+  on Windows with the default setting. That may exceed what the free tier allows. Adding
+  the secret `OCR_MAG_RATIO = "1.0"` reduced the peak to about 1.4 GB, but then 25 of the
+  30 verified values on the real sheet were read correctly instead of 30. Digital PDFs
+  and Word files need very little memory.
+
 ## 11. Testing and results
 
 ```bash

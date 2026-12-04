@@ -9,6 +9,11 @@ Pillow
 PyMuPDF
 
 # Document reading (OCR)
+# CPU-only PyTorch: the default Linux build adds ~2-3 GB of GPU libraries
+# that hosting such as Streamlit Community Cloud cannot use.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+torchvision
 easyocr                    # handwriting-capable OCR; installs PyTorch (large download)
 opencv-python-headless     # removes table grid lines before OCR
 pytesseract                # fallback OCR; needs the Tesseract program installed

@@ -32,7 +32,7 @@ from zipfile import ZipFile
 import pymupdf as fitz
 from PIL import Image, ImageOps
 
-from app.config import MAX_OCR_PAGES, OCR_ENGINE
+from app.config import MAX_OCR_PAGES, OCR_ENGINE, OCR_MAG_RATIO
 from app import ocr as tesseract_ocr
 
 
@@ -301,7 +301,7 @@ def ocr_with_easyocr(image: Image.Image, page_number: int) -> list[Line]:
     with _easyocr_lock:
         # mag_ratio 1.5 found more handwritten values than 1.0 on the
         # real sheet, at roughly twice the reading time.
-        results = reader.readtext(np.array(image), mag_ratio=1.5)
+        results = reader.readtext(np.array(image), mag_ratio=OCR_MAG_RATIO)
 
     boxes = []
     for points, text, confidence in results:

@@ -63,6 +63,11 @@ OCR_ENGINE = os.getenv("OCR_ENGINE", "auto").strip().lower()
 # Optional explicit path to tesseract.exe when it is not on PATH.
 TESSERACT_CMD = os.getenv("TESSERACT_CMD", "").strip()
 
+# EasyOCR text-detection magnification. 1.5 found more handwritten
+# values on the real sheet; 1.0 is faster and uses less memory (useful
+# on small cloud servers).
+OCR_MAG_RATIO = float(os.getenv("OCR_MAG_RATIO", "1.5"))
+
 # Pages of a scanned PDF that are read automatically. Every page is
 # still stored; only reading time is limited.
 MAX_OCR_PAGES = int(os.getenv("MAX_OCR_PAGES", "10"))
