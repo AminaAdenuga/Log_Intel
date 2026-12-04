@@ -248,6 +248,7 @@ Then open http://localhost:8501.
    ```toml
    DATABASE_URL = "postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require"
    OCR_MAG_RATIO = "1.0"
+   OCR_ENGINE = "tesseract"
    ```
    The string can be pasted exactly as the provider gives it: `postgres://` and
    `postgresql://` are converted for the database driver automatically. Streamlit exposes
@@ -271,12 +272,21 @@ Important on Streamlit Community Cloud:
   anyone can add, read, correct, approve and export records, and discard drafts.
   Approved records cannot be discarded. Use it with synthetic or non-confidential
   documents only, or make the app private in its settings.
-* **Memory.** Reading a photographed page used about 2.4 GB of memory at peak, measured
-  on Windows with the default setting, which may exceed what the free tier allows. The
-  secret `OCR_MAG_RATIO = "1.0"` above reduces the peak to about 1.4 GB. The cost: 25 of
-  the 30 verified values on the real sheet were read correctly instead of 30. Remove the
-  secret to use the default (1.5) where more memory is available. Digital PDFs
-  and Word files need very little memory.
+* **Memory: handwriting reading does not fit on the free tier.** Handwriting recognition
+  needs about 1.4–2.4 GB of memory, which exceeds the free Streamlit Community Cloud
+  allowance. Measured on Windows, reading a photographed page peaked at about 2.4 GB with
+  the default setting and about 1.4 GB with `OCR_MAG_RATIO = "1.0"` (which also lowered
+  accuracy on the real sheet from 30 to 25 of 30 verified values). On Streamlit Community
+  Cloud, with `OCR_MAG_RATIO = "1.0"`, the app stopped while loading the EasyOCR models
+  after a photo was uploaded, with no error message in the log. This is consistent with the
+  memory limit being exceeded.
+
+  The online demo therefore uses Tesseract for photos and scans (`OCR_ENGINE =
+  "tesseract"`). Tesseract needs far less memory and reads typed and printed documents,
+  but it reads handwriting poorly, so those values must be corrected during review. Full
+  handwriting reading runs locally. Digital PDFs and Word files need no OCR and are not
+  affected. A server with more memory (for example 4 GB or more) would likely run
+  EasyOCR online, but this has not been tested.
 
 ## 11. Testing and results
 
@@ -324,6 +334,10 @@ under a second.
 
 ## 12. Current limitations
 
+* **No handwriting reading on the free online demo.** Handwriting recognition needs about
+  1.4–2.4 GB of memory, which exceeds the free Streamlit Community Cloud allowance. The
+  online demo uses Tesseract for photos; full handwriting reading runs locally. See
+  section 10.
 * **Handwriting accuracy varies.** Neat figures in a table are read well; untidy or cursive
   writing is not. Every record needs a person's check, and the application is designed
   around that.
