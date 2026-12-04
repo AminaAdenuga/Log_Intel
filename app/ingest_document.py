@@ -17,12 +17,29 @@ from app.models import Document, Logbook, Page
 # SUPPORTED FILE TYPES
 # ---------------------------------------------------------
 
-SUPPORTED_EXTENSIONS = {
+IMAGE_EXTENSIONS = {
     ".jpg",
     ".jpeg",
     ".png",
+    ".webp",
+    ".tif",
+    ".tiff",
+    ".bmp",
+}
+
+SUPPORTED_EXTENSIONS = IMAGE_EXTENSIONS | {
     ".pdf",
     ".docx",
+}
+
+IMAGE_MIME_TYPES = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".tif": "image/tiff",
+    ".tiff": "image/tiff",
+    ".bmp": "image/bmp",
 }
 
 MAX_FILE_SIZE_MB = 100
@@ -81,14 +98,14 @@ def validate_document(file_path: Path) -> str:
     if file_size_mb == 0:
         raise ValueError("The file is empty.")
 
-    if extension in {".jpg", ".jpeg", ".png"}:
+    if extension in IMAGE_EXTENSIONS:
         try:
             with Image.open(file_path) as image:
                 image.verify()
-        except (UnidentifiedImageError, OSError) as error:
+        except (UnidentifiedImageError, OSError, SyntaxError) as error:
             raise ValueError("The image file is invalid or corrupted.") from error
 
-        return "image/" + ("jpeg" if extension in {".jpg", ".jpeg"} else "png")
+        return IMAGE_MIME_TYPES[extension]
 
     if extension == ".pdf":
         try:
@@ -98,7 +115,9 @@ def validate_document(file_path: Path) -> str:
 
                 if pdf.page_count < 1:
                     raise ValueError("The PDF contains no pages.")
-        except (fitz.FileDataError, RuntimeError) as error:
+        except ValueError:
+            raise
+        except Exception as error:
             raise ValueError("The PDF file is invalid or corrupted.") from error
 
         return "application/pdf"

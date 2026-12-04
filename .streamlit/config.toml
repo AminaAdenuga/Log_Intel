@@ -1,0 +1,21 @@
+# LogIntel interface settings (read by `streamlit run`).
+
+[server]
+# Matches MAX_FILE_SIZE_MB in app/ingest_document.py
+maxUploadSize = 100
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+showSidebarNavigation = false
+showErrorDetails = "none"
+
+[theme]
+base = "light"
+primaryColor = "#4A2C82"
+backgroundColor = "#F7F6F9"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1D1B22"
+font = "sans serif"

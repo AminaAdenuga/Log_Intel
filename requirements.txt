@@ -1,3 +1,17 @@
-SQLAlchemy
+# Application
+streamlit>=1.50
+SQLAlchemy>=2.0
 psycopg[binary]
 python-dotenv
+pandas
+numpy
+Pillow
+PyMuPDF
+
+# Document reading (OCR)
+easyocr                    # handwriting-capable OCR; installs PyTorch (large download)
+opencv-python-headless     # removes table grid lines before OCR
+pytesseract                # fallback OCR; needs the Tesseract program installed
+
+# Tests
+pytest

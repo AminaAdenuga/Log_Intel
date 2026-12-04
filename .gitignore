@@ -37,3 +37,13 @@ data/exports/*
 # Temporary files
 *.tmp
 *.log
+# Generated synthetic test documents (python -m tests.sample_documents)
+data/synthetic/samples/
+
+# SQLite write-ahead files
+*.db-wal
+*.db-shm
+
+# Local copies of the code, not part of the repository
+upload_package/
+LogIntel_Source.zip

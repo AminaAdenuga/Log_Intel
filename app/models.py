@@ -6,6 +6,7 @@ from sqlalchemy import (
     Boolean,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     Numeric,
@@ -14,10 +15,9 @@ from sqlalchemy import (
     Time,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.database import Base
+from app.database import Base, PortableJSON
 
 
 # =========================================================
@@ -32,10 +32,10 @@ class Equipment(Base):
         primary_key=True,
     )
 
-    equipment_tag: Mapped[str] = mapped_column(
+    equipment_tag: Mapped[Optional[str]] = mapped_column(
         String(100),
         unique=True,
-        nullable=False,
+        nullable=True,
     )
 
     equipment_type: Mapped[Optional[str]] = mapped_column(
@@ -373,7 +373,7 @@ class Measurement(Base):
     )
 
     source_location: Mapped[Optional[dict]] = mapped_column(
-        JSONB,
+        PortableJSON,
         nullable=True,
     )
 
@@ -512,12 +512,12 @@ class AuditEvent(Base):
     )
 
     before_data: Mapped[Optional[dict]] = mapped_column(
-        JSONB,
+        PortableJSON,
         nullable=True,
     )
 
     after_data: Mapped[Optional[dict]] = mapped_column(
-        JSONB,
+        PortableJSON,
         nullable=True,
     )
 
@@ -525,4 +525,131 @@ class AuditEvent(Base):
         DateTime,
         default=datetime.utcnow,
         nullable=False,
+    )
+
+# =========================================================
+# UNIVERSAL INDUSTRIAL RECORDS
+# =========================================================
+#
+# One row per submitted document (maintenance record, lab sheet,
+# shift log, inspection sheet, ...).
+#
+# Columns hold the information every record shares and that people
+# search by (date, person, equipment, department, filename, type,
+# status). Document-specific information lives in the JSON
+# columns ``fields`` and ``tables`` so that different document types
+# can coexist without forcing them into one fixed template.
+#
+# ``fields`` is a list of dictionaries:
+#   {
+#     "key": "sample_id", "label": "Sample ID",
+#     "value": "S-1043",            # current value (after any correction)
+#     "extracted_value": "S-1O43",  # exactly what was read; never changed
+#     "confidence": 0.62,           # 0-1, None when typed by a person
+#     "status": "extracted" | "uncertain" | "not_found"
+#               | "corrected" | "added",
+#     "source_line": "Sample ID: S-1O43"
+#   }
+#
+# ``tables`` is a list of {"title", "columns", "rows", "flags"}.
+
+
+class Record(Base):
+    __tablename__ = "records"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+    record_uid: Mapped[str] = mapped_column(
+        String(36), unique=True, nullable=False, index=True,
+    )
+
+    document_type: Mapped[str] = mapped_column(
+        String(60), nullable=False, index=True,
+    )
+    suggested_type: Mapped[Optional[str]] = mapped_column(String(60))
+    type_confidence: Mapped[Optional[float]] = mapped_column(Float)
+
+    title: Mapped[Optional[str]] = mapped_column(String(300))
+
+    # Original file
+    original_filename: Mapped[str] = mapped_column(
+        String(255), nullable=False, index=True,
+    )
+    file_type: Mapped[str] = mapped_column(String(120), nullable=False)
+    file_hash: Mapped[str] = mapped_column(
+        String(64), nullable=False, index=True,
+    )
+    file_size: Mapped[Optional[int]] = mapped_column(Integer)
+    storage_path: Mapped[str] = mapped_column(Text, nullable=False)
+    page_count: Mapped[Optional[int]] = mapped_column(Integer)
+    capture_method: Mapped[Optional[str]] = mapped_column(String(20))
+
+    uploaded_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, nullable=False, index=True,
+    )
+    uploaded_by: Mapped[Optional[str]] = mapped_column(String(200), index=True)
+
+    # Searchable core information (kept in step with ``fields``)
+    document_date: Mapped[Optional[date]] = mapped_column(Date, index=True)
+    operator_name: Mapped[Optional[str]] = mapped_column(String(200), index=True)
+    department: Mapped[Optional[str]] = mapped_column(String(200), index=True)
+    equipment_ref: Mapped[Optional[str]] = mapped_column(String(200), index=True)
+
+    # Extraction results
+    fields: Mapped[list] = mapped_column(PortableJSON, nullable=False, default=list)
+    tables: Mapped[list] = mapped_column(PortableJSON, nullable=False, default=list)
+    extracted_text: Mapped[Optional[str]] = mapped_column(Text)
+    reading_method: Mapped[Optional[str]] = mapped_column(String(60))
+    read_confidence: Mapped[Optional[float]] = mapped_column(Float)
+    processing_notes: Mapped[Optional[list]] = mapped_column(PortableJSON)
+
+    # Workflow
+    processing_status: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="processed",
+    )
+    verification_status: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="needs_review", index=True,
+    )
+    verified_by: Mapped[Optional[str]] = mapped_column(String(200))
+    verified_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    notes: Mapped[Optional[str]] = mapped_column(Text)
+
+    # Lower-case text used for keyword search across every field.
+    search_text: Mapped[Optional[str]] = mapped_column(Text)
+
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow,
+        nullable=False,
+    )
+
+    pages: Mapped[list["RecordPage"]] = relationship(
+        back_populates="record",
+        cascade="all, delete-orphan",
+        order_by="RecordPage.page_number",
+    )
+
+
+class RecordPage(Base):
+    __tablename__ = "record_pages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+    record_id: Mapped[int] = mapped_column(
+        ForeignKey("records.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    page_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    image_path: Mapped[Optional[str]] = mapped_column(Text)
+    text: Mapped[Optional[str]] = mapped_column(Text)
+    # Positioned text as read: [[text, confidence, left, top, right, bottom], ...]
+    # per line. Kept so a record can be re-structured (for example when
+    # a person corrects the document type) without reading it again.
+    lines: Mapped[Optional[list]] = mapped_column(PortableJSON)
+    reading_method: Mapped[Optional[str]] = mapped_column(String(60))
+    confidence: Mapped[Optional[float]] = mapped_column(Float)
+
+    record: Mapped["Record"] = relationship(back_populates="pages")
+
+    __table_args__ = (
+        UniqueConstraint("record_id", "page_number", name="uq_record_page"),
     )

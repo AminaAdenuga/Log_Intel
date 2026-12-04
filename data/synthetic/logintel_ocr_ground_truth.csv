@@ -1,0 +1,31 @@
+﻿document_id,page_number,equipment_serial_number,parameter_code,parameter_name,reading_date,expected_value,unit,verification_status
+2,1,20JA0950,D16,Oil temperature,2024-11-20,55,°C,human_verified
+2,1,20JA0950,D16,Oil temperature,2024-11-21,57,°C,human_verified
+2,1,20JA0950,D16,Oil temperature,2024-11-22,54,°C,human_verified
+2,1,20JA0950,D16,Oil temperature,2024-11-23,56,°C,human_verified
+2,1,20JA0950,D16,Oil temperature,2024-11-24,46,°C,human_verified
+2,1,20JA0950,D16,Oil temperature,2024-11-25,56,°C,human_verified
+2,1,20JA0950,D10,First stage discharge temperature,2024-11-20,224,°C,human_verified
+2,1,20JA0950,D10,First stage discharge temperature,2024-11-21,215,°C,human_verified
+2,1,20JA0950,D10,First stage discharge temperature,2024-11-22,224,°C,human_verified
+2,1,20JA0950,D10,First stage discharge temperature,2024-11-23,223,°C,human_verified
+2,1,20JA0950,D10,First stage discharge temperature,2024-11-24,154,°C,human_verified
+2,1,20JA0950,D10,First stage discharge temperature,2024-11-25,221,°C,human_verified
+2,1,20JA0950,D21,Second stage inlet temperature,2024-11-20,44,°C,human_verified
+2,1,20JA0950,D21,Second stage inlet temperature,2024-11-21,44,°C,human_verified
+2,1,20JA0950,D21,Second stage inlet temperature,2024-11-22,44,°C,human_verified
+2,1,20JA0950,D21,Second stage inlet temperature,2024-11-23,44,°C,human_verified
+2,1,20JA0950,D21,Second stage inlet temperature,2024-11-24,40,°C,human_verified
+2,1,20JA0950,D21,Second stage inlet temperature,2024-11-25,42,°C,human_verified
+2,1,20JA0950,D11,Second stage discharge temperature,2024-11-20,148,°C,human_verified
+2,1,20JA0950,D11,Second stage discharge temperature,2024-11-21,125,°C,human_verified
+2,1,20JA0950,D11,Second stage discharge temperature,2024-11-22,149,°C,human_verified
+2,1,20JA0950,D11,Second stage discharge temperature,2024-11-23,146,°C,human_verified
+2,1,20JA0950,D11,Second stage discharge temperature,2024-11-24,122,°C,human_verified
+2,1,20JA0950,D11,Second stage discharge temperature,2024-11-25,145,°C,human_verified
+2,1,20JA0950,D28,Third stage inlet temperature,2024-11-20,40,°C,human_verified
+2,1,20JA0950,D28,Third stage inlet temperature,2024-11-21,40,°C,human_verified
+2,1,20JA0950,D28,Third stage inlet temperature,2024-11-22,40,°C,human_verified
+2,1,20JA0950,D28,Third stage inlet temperature,2024-11-23,40,°C,human_verified
+2,1,20JA0950,D28,Third stage inlet temperature,2024-11-24,36,°C,human_verified
+2,1,20JA0950,D28,Third stage inlet temperature,2024-11-25,40,°C,human_verified
